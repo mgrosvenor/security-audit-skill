@@ -25,7 +25,7 @@ test("a carried record's unit is an ordinary hunted planned unit, so the final-c
   const files = { "SKILL.md": read("SKILL.md"), "RECONNAISSANCE.md": read("RECONNAISSANCE.md"), "VALIDATION-AND-REPORTING.md": read("VALIDATION-AND-REPORTING.md") };
   // The gate and the assignment rule that a carried unit has to satisfy.
   assert.match(hunting, /The parent assigns `planned` ledger units to `general` agents/);
-  assert.match(hunting, /no `planned` units remain/);
+  assert.match(hunting, /no `planned` or `in_progress` units remain/);
   // Phase 3 starts after that gate, so a carried unit whose owner only Phase 3 supplies would deadlock it.
   for (const [name, text] of Object.entries(files)) {
     assert.doesNotMatch(text, /becomes (that|the) unit's assignment owner/, `${name} still makes the Phase 3 verifier the owner of a carried record's unit`);
