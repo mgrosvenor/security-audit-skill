@@ -267,6 +267,8 @@ Multiple runs against the same repo are additive. The skill uses prior ledgers a
 | `validate-coverage-ledger.cjs` | Zero-dependency validator for `coverage-ledger.json` in Phases 1–5 |
 | `validate-coverage-ledger.test.cjs` | Coverage-ledger validator tests |
 | `workflow-rules.test.cjs` | Tests for the six-phase rules that more than one file states: each phase gate is reachable by the phase that satisfies it |
+| `promote-artifacts.cjs` | Zero-dependency parent-side helper that promotes allowlisted scratch files into `artifacts/` (the promotion procedure of `SKILL.md`) |
+| `promote-artifacts.test.cjs` | Promotion helper tests: symlinks, hard links, FIFOs, size limits, files that change during the copy, platform policy |
 | `safe-open.cjs` | Zero-dependency helper that both validators use to open an input file without following a link |
 | `safe-open.test.cjs` | Safe-open helper tests, with simulated Windows and other platforms |
 | `run-dir.cjs` | Zero-dependency helper of the six-phase audit: the repository ID from the target's canonical path, the exclusive `run-<N>` directory under the output root, and the prior runs that belong to this target |
