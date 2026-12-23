@@ -247,9 +247,7 @@ The planner leaves out lockfiles, and a unit reviewer reads code, not versions. 
 
    This is the one step of the audit that sends data out: the names and versions of public packages, to OSV and to the registries. The script sends only public packages. It treats a package as private, lists it under `not_checked`, and never sends it, when any of these holds:
 
-   - npm or yarn: an 
-`.npmrc`, `.yarnrc`, or `.yarnrc.yml` maps the 
-name or its scope to a registry other than `https://registry.npmjs.org` or `https://registry.yarnpkg.com`, or the lockfile resolved it from another source.
+   - npm or yarn: an `.npmrc`, `.yarnrc`, or `.yarnrc.yml` maps the name or its scope to a registry other than `https://registry.npmjs.org` or `https://registry.yarnpkg.com`, or the lockfile resolved it from another source.
    - Go: the module host is not a known public host and `--public-host` does not name it, or the module is in `GOPRIVATE`, or a `replace` line in `go.mod` points it at a directory.
    - Cargo: `Cargo.lock` names a source other than crates.io (`registry+https://github.com/rust-lang/crates.io-index` or `sparse+https://index.crates.io/`).
    - Python: the lockfile (`uv.lock`, `poetry.lock`, `pdm.lock`, `Pipfile.lock`) names an index other than PyPI, a git, path, URL, or editable source, or `[tool.uv.sources]` pins the name to another index. A package with no lockfile source is private when the checkout configures another index (`requirements*.txt`, `pip.conf`, `pip.ini`, `pyproject.toml`, `uv.toml`, `pdm.toml`, `Pipfile`).
