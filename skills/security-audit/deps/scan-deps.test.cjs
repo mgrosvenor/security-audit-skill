@@ -539,6 +539,12 @@ test("a hostile lockfile name or version is not fetched and writes nothing outsi
   assert.deepEqual(tree(work), ["a", path.join("a", "b"), path.join("a", "b", "sources")], "a file outside --fetch-sources");
 });
 
+test("a Go replace line with a +incompatible version matches its require line, so a local module is never sent", () => {
+  const got = goMod("module x\n\nrequire (\n\tgithub.com/corp/secret v2.0.0+incompatible\n\tgithub.com/a/b v3.1.0+incompatible\n)\n\nreplace (\n\tgithub.com/corp/secret v2.0.0+incompatible => ./local\n\tgithub.com/a/b v3.1.0+incompatible => github.com/c/d v4.0.0+incompatible\n)\n");
+  assert.equal(got[0].source, "replace ./local");
+  assert.deepEqual([got[1].name, got[1].version], ["github.com/c/d", "v4.0.0+incompatible"]);
+});
+
 test("a Go +incompatible version is kept: the module proxy has the archive and the latest release only under that name", async () => {
   const [p] = goMod("module x\n\nrequire github.com/docker/docker v28.5.2+incompatible\n");
   assert.equal(p.version, "v28.5.2+incompatible");

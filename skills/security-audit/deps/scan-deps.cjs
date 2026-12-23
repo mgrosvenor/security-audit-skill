@@ -251,14 +251,14 @@ function goMod(text) {
     if (open) { block = open[1]; continue; }
     if (block && line === ")") { block = null; continue; }
     const r = (block === "replace" ? /^(\S+)(?:\s+(v\S+))?\s+=>\s+(\S+)(?:\s+(v\S+))?/ : /^replace\s+(\S+)(?:\s+(v\S+))?\s+=>\s+(\S+)(?:\s+(v\S+))?/).exec(line);
-    if (r) { replaced.set(r[2] ? `${r[1]}@${r[2].replace(/\+incompatible$/, "")}` : r[1], { name: r[3], version: r[4] }); continue; }
+    if (r) { replaced.set(r[2] ? `${r[1]}@${r[2]}` : r[1], { name: r[3], version: r[4] }); continue; }
     if (block === "replace") continue;
     const m = (block ? /^(\S+)\s+(v\S+)(.*)$/ : /^require\s+(\S+)\s+(v\S+)(.*)$/).exec(line);
     if (m) out.push({ ecosystem: "go", name: m[1], version: m[2], direct: !/\/\/\s*indirect/.test(m[3]) });
   }
   for (const [i, p] of out.entries()) {
     const r = replaced.get(`${p.name}@${p.version}`) || replaced.get(p.name);
-    if (r) out[i] = r.version ? { ...p, name: r.name, version: r.version.replace(/\+incompatible$/, "") } : { ...p, source: `replace ${r.name}` };
+    if (r) out[i] = r.version ? { ...p, name: r.name, version: r.version } : { ...p, source: `replace ${r.name}` };
   }
   // `go` and `toolchain` both name a Go version: the toolchain is the one that builds, when present.
   const toolchain = out.find((p) => p.name === "stdlib" && p.kind === "toolchain");

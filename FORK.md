@@ -9,6 +9,7 @@ Base: [cloudflare/security-audit-skill](https://github.com/cloudflare/security-a
 - `FRAMEWORK-DEFAULTS.md`: sections for WireGuard, nftables and iptables, OpenSSH server, systemd service, Terraform, and GitHub Actions.
 - `unit-review/plan-units.cjs`: the planner reviews nftables rules, `.tfvars`, networkd files, `sshd_config`, `rules.v4`, and cron files. Before, it skipped them as "not code".
 - `check-redaction.cjs`: WireGuard, Cloudflare, Vault, and Terraform Cloud formats.
+- `deps/scan-deps.cjs`: a Go `replace` line with a `+incompatible` version matches its `require` line. The two merged Go fixes disagreed, and the name of a locally replaced module could reach OSV.
 
 ## Merged from other forks
 
