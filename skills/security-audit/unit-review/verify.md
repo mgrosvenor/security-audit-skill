@@ -44,6 +44,10 @@ A wrong `refuted` hides a defect from the owner. A wrong `confirmed` costs the o
 
 {{SEVERITY}}
 
+## Calibration
+
+{{CALIBRATION}}
+
 ## Output
 
 {{JSON_ONLY}} Give one verdict for each finding, with the `id` of the finding. Write the facts of step 2 before the verdict.

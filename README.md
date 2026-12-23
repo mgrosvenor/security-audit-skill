@@ -2,6 +2,8 @@
 
 A coding-agent skill that turns your agent into a security auditor. It audits a whole codebase, reviews each change in CI against the result of that audit, and can go deeper with a six-phase workflow of isolated agents that reproduces findings in a sandbox.
 
+**This is a fork** of [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill). It merges fixes from other forks and adds checks for Rust, Python, shell, Terraform, WireGuard, TLS, and Linux hosts on the public internet. [FORK.md](FORK.md) lists the changes, their authors, and what was left out. Cloudflare does not maintain or endorse it. To install it, use the URL of this fork in the commands below.
+
 This is the skill that seeded Cloudflare's vulnerability discovery harness, described in [Build your own vulnerability harness](https://blog.cloudflare.com/build-your-own-vulnerability-harness). The harness grew into a multi-stage, fleet-wide system; this skill is the single-repo starting point it evolved from.
 
 The first part is for the people who use the skill. The second part is for the agent that installs and runs it, and for anyone who wants the details.
@@ -269,6 +271,8 @@ Multiple runs against the same repo are additive. The skill uses prior ledgers a
 | `validate-coverage-ledger.cjs` | Zero-dependency validator for `coverage-ledger.json` in Phases 1–5 |
 | `validate-coverage-ledger.test.cjs` | Coverage-ledger validator tests |
 | `workflow-rules.test.cjs` | Tests for the six-phase rules that more than one file states: each phase gate is reachable by the phase that satisfies it |
+| `findings-to-sarif.cjs`, `findings-to-sarif.test.cjs` | Zero-dependency export of the confirmed records of a six-phase `findings.json` to SARIF 2.1.0, and its tests |
+| `check-redaction.cjs`, `check-redaction.test.cjs` | Zero-dependency check that reports hold no known secret format, WireGuard keys included, and its tests |
 | `promote-artifacts.cjs` | Zero-dependency parent-side helper that promotes allowlisted scratch files into `artifacts/` (the promotion procedure of `SKILL.md`) |
 | `promote-artifacts.test.cjs` | Promotion helper tests: symlinks, hard links, FIFOs, size limits, files that change during the copy, platform policy |
 | `safe-open.cjs` | Zero-dependency helper that both validators use to open an input file without following a link |

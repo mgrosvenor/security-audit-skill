@@ -967,6 +967,7 @@ module.exports = {
   collectSchemaErrors,
   hasVisibleProse,
   isSafeRelativeSourcePath,
+  readFileWithinLimit,
   validateDocument,
 };
 

@@ -93,6 +93,21 @@ Set the severity from three facts: what the defect gives the attacker beyond wha
 - `medium`: the gain stays within one tenant, or the attack needs strong preconditions.
 - `low`: the gain is the attacker's own data or account, or it is minor (a missing limit, a narrow race, data of low value), or the attack needs very strong preconditions.
 
+## CALIBRATION
+
+These facts only lower a severity or refute a claim. They never raise a severity.
+
+- Position: take the first boundary that the untrusted party crosses, not the protocol and not the last caller. An internal proxy or queue is not the attacker. A peer of a tunnel, a neighbour on the same link, and the whole internet are three positions.
+- Crash: name what ends and who else uses it. A panic that ends only the task or the request of the sender is not a security defect. The same panic in the accept loop, with `panic = "abort"`, or that poisons a shared lock, stops the service for all; an automatic restart lowers it only when the attacker cannot repeat the request.
+- Safe languages: a claim of memory corruption in safe Rust, Python, or JavaScript needs the `unsafe` block, the native extension, or the foreign call.
+- Release build: a check or a crash that only a debug build has (`debug_assert!`, `assert` with `-O`, debug-only overflow checks) does not hold for the release build, in both directions.
+- Safe interfaces: a template engine with escaping on, a query with bound parameters, and an argument list without a shell stop injection. The claim needs the raw interface, or a context that the escaping does not cover.
+- Fixed host: control of only the path or query of a request to a fixed host is not SSRF, unless the path reaches a privileged action or a redirect or a join changes the host.
+- Identifiers: 122 or more random bits from a secure generator cannot be guessed. They can still leak, and they are not an authorization check.
+- Known version: an old dependency version is not a defect of this code without a path to the affected function.
+
+These are not refutations: a build or a tool that failed, a check that could not run, a file or line that moved, and a comment, a suppression marker, or a test that calls the code safe.
+
 ## DIFF_SEVERITY
 
 - `critical`: an unauthenticated or low-privilege attacker gets code execution, an authentication bypass, or broad read or write access to the data of other principals.
