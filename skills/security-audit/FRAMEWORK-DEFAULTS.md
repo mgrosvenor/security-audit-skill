@@ -214,6 +214,75 @@ Imports: cloudflare:workers, @cloudflare/workers-types, ExportedHandler, PagesFu
 - Storage: a KV, R2, or Durable Object name from input needs a tenant prefix from the session. D1 values go through `bind()`.
 - Other: `fetch()` follows redirects with the same headers. `ctx.waitUntil` work runs after the response. `passThroughOnException()` fails open to the origin.
 
+## WireGuard
+Files: *.conf, *.conf.j2, *.conf.tftpl, *.netdev
+Imports: [Interface], [WireGuard], [WireGuardPeer], AllowedIPs
+<!-- Sources: https://github.com/WireGuard/wireguard-tools/blob/master/src/man/wg-quick.8 https://github.com/WireGuard/wireguard-tools/blob/master/src/man/wg.8 https://github.com/WireGuard/wireguard-tools/blob/master/src/wg-quick/linux.bash https://www.freedesktop.org/software/systemd/man/latest/systemd.netdev.html -->
+
+- Peer addresses: `AllowedIPs` is the only check of the inner source address. On a server, each peer has one host address (`/32`, `/128`). The same range on two peers belongs to the last one.
+- Hooks: `wg-quick` runs `PreUp`, `PostUp`, `PreDown`, and `PostDown` as root in a shell. A value that a template puts in the file can add a line.
+- Forwarding: accepting everything from the interface (`-A FORWARD -i %i -j ACCEPT`) lets peers reach each other and the networks behind the host. Look for the IPv6 rules too.
+- Routes: `0.0.0.0/0` without `::/0` leaves IPv6 outside the tunnel.
+- Revocation: `SaveConfig = true` writes the live peers back on shutdown. A removed peer stays until the interface is updated.
+- Keys: `PrivateKey` and `PresharedKey` in the repository, or a file that other users can read. A public key is not a secret.
+
+## nftables and iptables
+Files: *.nft, nftables.conf, nftables/*.conf, iptables/*, rules.v4, rules.v6, ip6tables.rules, iptables.rules
+<!-- Sources: https://wiki.nftables.org/wiki-nftables/index.php/Configuring_chains https://wiki.nftables.org/wiki-nftables/index.php/Atomic_rule_replacement https://docs.docker.com/engine/network/packet-filtering-firewalls/ -->
+
+- Policy: a base chain without `policy drop` accepts what no rule matches. Check `input` and `forward`.
+- Families: `table ip` and `iptables` do not see IPv6; `table inet` sees both. Compare the two.
+- Chains: `accept` ends only its own base chain; a later chain at the same hook still runs. `drop` is final.
+- Forwarded traffic: routed tunnel traffic and published container ports go through `forward`, not `input`.
+- Sources: an address rule with no `iifname` accepts that source from every interface. `iif` holds the index that the interface had at load.
+- Load: `flush ruleset` also removes the rules of other tools. One `nft -f` file is atomic; separate commands leave an open window.
+
+## OpenSSH server
+Files: sshd_config, sshd_config.d/*, sshd_config.j2, sshd_config.tftpl
+<!-- Sources: https://github.com/openssh/openssh-portable/blob/master/sshd_config.5 -->
+
+- Order: the first value of a keyword wins, so an early `Include` decides over the lines after it. A line after a `Match` belongs to that `Match`.
+- Passwords: `PasswordAuthentication` and `KbdInteractiveAuthentication` are both on by default; with PAM, turning off only one leaves password login.
+- Root: `PermitRootLogin` is `prohibit-password` by default: a key still works.
+- Forwarding: `AllowTcpForwarding` and `AllowAgentForwarding` are on by default. An account for one task needs `restrict` or `ForceCommand` and no forwarding. `GatewayPorts` opens remote forwards to the network.
+- Environment: `PermitUserEnvironment` or a broad `AcceptEnv` can go around a forced command.
+- Certificates: `TrustedUserCAKeys` without a principals file or command accepts each certificate whose principal is the user name.
+
+## systemd service
+Files: *.service, *.service.j2, *.service.tftpl, *.service.d/*.conf
+Imports: [Service]
+<!-- Sources: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html -->
+
+- User: a system unit without `User=` or `DynamicUser=` runs as root. An `ExecStart=` prefix `+` ignores the user and the sandbox settings.
+- Paths: root runs what `ExecStart=`, `ExecStartPre=`, and `EnvironmentFile=` name. The service user must not be able to write them.
+- Secrets: `Environment=` is visible to unprivileged local users. Use `LoadCredential=`.
+- Failure: `EnvironmentFile=-` and `ExecStartPre=-` ignore an error; a control that they set can be absent.
+- Order: a listener that needs the firewall or the tunnel needs both `Requires=` (or `BindsTo=`) and `After=`.
+- Limits: missing sandbox options (`NoNewPrivileges=`, `ProtectSystem=`) are hardening, not a finding alone.
+
+## Terraform
+Files: *.tf, *.tofu, *.tf.json, *.tfvars, *.tftpl
+Kind: supplement
+<!-- Sources: https://developer.hashicorp.com/terraform/language/manage-sensitive-data https://developer.hashicorp.com/terraform/language/modules/sources https://developer.hashicorp.com/terraform/language/resources/provisioners/syntax -->
+
+- Exposure: compare `0.0.0.0/0` with `::/0`, and each port with its purpose. A default of a variable is the deployed value when no file sets it.
+- State: passwords, private keys, and tokens are plain text in the state and saved plans, also with `sensitive = true`. Check who can read the backend and each `terraform_remote_state`.
+- Boot data: `user_data` is readable through instance metadata by each process that can reach it.
+- Shell: a value in `user_data`, a `templatefile`, or a `local-exec` provisioner is text in a script. Use `environment` or an encoding function.
+- Supply: a git module without a commit in `ref`, a registry module without `version`, or no committed `.terraform.lock.hcl` can change the code that runs.
+- CI: `plan` runs providers, modules, and `external` data sources: a plan of an untrusted change runs its code with the credentials of the job.
+
+## GitHub Actions
+Files: .github/workflows/*.yml, .github/workflows/*.yaml, action.yml, action.yaml
+<!-- Sources: https://docs.github.com/en/actions/reference/security/secure-use https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows -->
+
+- Triggers: `pull_request_target`, `workflow_run`, and `issue_comment` run with the secrets and token of the base repository. They must not check out or run the code, artifacts, or caches of the pull request.
+- Expressions: `${{ github.event.* }}`, `github.head_ref`, and inputs in `run:` or `github-script` are text in a script. Pass them through `env:` and quote the variable.
+- Token: without `permissions:`, the token has the default of the repository or organization, which can be write. `actions/checkout` keeps the token for later steps unless `persist-credentials: false`.
+- Actions: a tag or branch in `uses:` can move; a full commit SHA cannot.
+- Cloud: a trust policy for OIDC must limit `sub` to the repository and to the branch or environment, not only `aud`.
+- Runners: a self-hosted runner that is not ephemeral keeps the files and processes of one job for the next. Jobs of forks must not use it.
+
 ## Cloudflare API in CI
 Files: .github/workflows/*.yml, .github/workflows/*.yaml, .gitlab-ci.yml, .gitlab-ci.yaml
 Imports: api.cloudflare.com, wrangler-action, CLOUDFLARE_API_TOKEN, CLOUDFLARE_API_KEY, wrangler deploy

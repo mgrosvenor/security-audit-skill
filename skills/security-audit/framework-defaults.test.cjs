@@ -127,14 +127,14 @@ test("Cloudflare platform projects get their sections; a plain Node project gets
   ]), ["Cloudflare Pages and static assets", "Cloudflare Workers runtime"]);
   assert.deepEqual(pick([{ path: "deploy/cloudflared/config.yml", text: CLOUDFLARED }]), ["cloudflared"]);
   assert.deepEqual(pick([{ path: "config.yml", text: "port: 8080\nlog: debug\n" }]), [], "a config.yml without a tunnel is not cloudflared");
-  assert.deepEqual(pick([{ path: "infra/access.tf", text: 'resource "cloudflare_zero_trust_access_policy" "p" {\n  decision = "bypass"\n}\n' }]), ["Terraform (cloudflare provider)"]);
-  assert.deepEqual(pick([{ path: "infra/aws.tf", text: 'resource "aws_s3_bucket" "b" {}\n' }]), []);
+  assert.deepEqual(pick([{ path: "infra/access.tf", text: 'resource "cloudflare_zero_trust_access_policy" "p" {\n  decision = "bypass"\n}\n' }]), ["Terraform (cloudflare provider)", "Terraform"], "the general Terraform section is a supplement");
+  assert.deepEqual(pick([{ path: "infra/aws.tf", text: 'resource "aws_s3_bucket" "b" {}\n' }]), ["Terraform"]);
   assert.deepEqual(pick([{ path: "src/room.ts", text: "export class Room extends DurableObject {}\nconst stub = env.ROOM.getByName(name);\n" }]), ["Durable Objects"]);
   assert.deepEqual(pick([{ path: "src/room.ts", text: "import { DurableObject } from 'cloudflare:workers';\nexport class Room extends DurableObject {}\n" }]),
     ["Durable Objects", "Cloudflare Workers runtime"], "with the same number of files, a specific section comes before the runtime section");
   assert.deepEqual(pick([{ path: "src/chat.ts", text: "import { AIChatAgent } from 'agents/ai-chat-agent';\n" }]), ["Workers AI and AI Gateway"]);
   assert.deepEqual(pick([{ path: "src/mail.ts", text: "export default { async email(message: ForwardableEmailMessage) {} };\n" }]), ["Cloudflare Workers services"]);
-  assert.deepEqual(pick([{ path: ".github/workflows/deploy.yml", text: "steps:\n  - uses: cloudflare/wrangler-action@v3\n" }]), ["Cloudflare API in CI"]);
+  assert.deepEqual(pick([{ path: ".github/workflows/deploy.yml", text: "steps:\n  - uses: cloudflare/wrangler-action@v3\n" }]), ["GitHub Actions", "Cloudflare API in CI"]);
   assert.deepEqual(pick([
     { path: "package.json", text: '{"dependencies":{"hono":"4"}}\n' }, { path: "src/server.ts", text: "import { Hono } from 'hono';\nimport { serve } from '@hono/node-server';\n" },
     { path: "src/db.ts", text: "export const query = (sql) => pool.query(sql);\n" }, { path: "config.yaml", text: "port: 3000\n" },
@@ -148,8 +148,9 @@ test("the platform sections stay within the byte cap: two short sections fit, mo
   ];
   const r = frameworkSection(files);
   assert.ok(Buffer.byteLength(r.text) <= FRAMEWORK_LIMITS.bytes, `${Buffer.byteLength(r.text)} bytes`);
-  assert.equal(r.chosen.length, FRAMEWORK_LIMITS.frameworks);
-  for (const c of r.chosen) assert.ok(c.defaults >= 5, `${c.framework} keeps its defaults`);
+  const chosen = r.chosen.filter((c) => !c.supplement);
+  assert.equal(chosen.length, FRAMEWORK_LIMITS.frameworks);
+  for (const c of chosen) assert.ok(c.defaults >= 5, `${c.framework} keeps its defaults`);
   assert.doesNotMatch(r.text, /<!--|developers\.cloudflare\.com/, "the source comments stay in the markdown file");
 });
 
@@ -179,4 +180,25 @@ test("a platform without a section of its own gets the generic questions", () =>
   const r = frameworkSection([{ path: "web/vercel.json", text: "{}" }]);
   assert.deepEqual(r.chosen.map((c) => c.framework), ["Other serverless and static-hosting platforms"]);
   assert.match(r.text, /^- Static paths: /m);
+});
+
+test("Linux host and tunnel configuration gets its sections; look-alike files get none", () => {
+  const pick = (path, text) => frameworkSection([{ path, text }]).chosen.map((c) => c.framework);
+  assert.deepEqual(pick("ansible/wg0.conf.j2", "[Interface]\nPrivateKey = {{ key }}\n[Peer]\nAllowedIPs = 10.8.0.2/32\n"), ["WireGuard"]);
+  assert.deepEqual(pick("etc/systemd/network/wg0.netdev", "[NetDev]\nKind=wireguard\n[WireGuard]\nListenPort=51820\n"), ["WireGuard"]);
+  assert.deepEqual(pick("etc/nftables.conf", "table inet filter { chain input { type filter hook input priority 0; } }\n"), ["nftables and iptables"]);
+  assert.deepEqual(pick("roles/ssh/files/sshd_config", "PermitRootLogin no\n"), ["OpenSSH server"]);
+  assert.deepEqual(pick("deploy/api.service", "[Service]\nExecStart=/opt/api/api\n"), ["systemd service"]);
+  assert.deepEqual(pick("infra/prod.tfvars", 'admin_cidr = "0.0.0.0/0"\n'), ["Terraform"]);
+  assert.deepEqual(pick(".github/workflows/ci.yml", "on: pull_request_target\n"), ["GitHub Actions"]);
+  assert.deepEqual(pick("app/logging.conf", "[loggers]\nkeys=root\n"), [], "a .conf file that is not a tunnel");
+  assert.deepEqual(pick("src/user.service.ts", "export class UserService {}\n"), [], "an Angular service");
+});
+
+test("each host section fits the packet whole", () => {
+  for (const [path, text, name] of [["wg0.conf", "[Interface]\n", "WireGuard"], ["a.nft", "table inet f {}", "nftables and iptables"],
+    ["sshd_config", "Port 22", "OpenSSH server"], ["a.service", "[Service]", "systemd service"], ["main.tf", "", "Terraform"], [".github/workflows/a.yml", "", "GitHub Actions"]]) {
+    const section = frameworkParts().sections.find((s) => s.name === name);
+    assert.equal(frameworkSection([{ path, text }]).chosen[0].defaults, section.defaults.length, name);
+  }
 });

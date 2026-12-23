@@ -351,3 +351,21 @@ test("the levels live in a leaf module, so attack-classes.cjs and the gate do no
   const { withParts } = require("./attack-classes.cjs");
   assert.equal(withParts("{{SEVERITIES}} / {{CONFIDENCES}}"), "critical | high | medium | low / high | medium | low");
 });
+
+test("the host and language companions reach the code that they fit, and not a JavaScript service", () => {
+  const chosen = (files) => Object.fromEntries(companionSection(files).chosen.map((c) => [c.file, c.sections]));
+  const HOST = "TUNNELS-TLS-AND-LINUX-HOSTS.md";
+  const LANG = "RUST-PYTHON-AND-SHELL.md";
+  const wg = chosen([{ path: "wg/wg0.conf", text: "[Interface]\nPostUp = iptables -A FORWARD -i %i -j ACCEPT; iptables -t nat -A POSTROUTING -j MASQUERADE\n[Peer]\nAllowedIPs = 10.8.0.2/32\n[Peer]\nAllowedIPs = 10.8.0.3/32\nPresharedKey = x\n" }]);
+  assert.ok(wg[HOST].includes("Tunnel and overlay attack classes"), JSON.stringify(wg));
+  const tls = chosen([{ path: "src/tls/client.rs", text: "use rustls::client::danger::ServerCertVerifier;\nlet tls_config = rustls::ClientConfig::builder().dangerous();\nreqwest::Client::builder().danger_accept_invalid_certs(true); // rustls tls_config rustls rustls native_tls\n" }]);
+  assert.ok(tls[HOST].includes("TLS and transport identity attack classes"), JSON.stringify(tls));
+  const sh = chosen([{ path: "scripts/deploy", text: "#!/usr/bin/env bash\nset -e\ntmp=$(mktemp)\ncurl -s $URL | bash\neval \"$1\"\nif [[ $n -eq 1 ]]; then x=${A:-b}; fi\nfind . | xargs rm\n[[ -f x ]] && y=${B:?}\n" }]);
+  assert.ok(sh[LANG].includes("Shell script attack classes"), JSON.stringify(sh));
+  const rs = chosen([{ path: "src/server.rs", text: "tokio::spawn(async move { let n: u32 = len.parse().unwrap(); let b = buf.get(..n as usize).unwrap(); tokio::select! { _ = a => {}, } });\nlet v = cache.lock().unwrap(); allowed.unwrap_or(true); std::net::TcpListener::bind(x).unwrap(); id.unwrap_or_default();\n" }]);
+  assert.ok(rs[LANG].includes("Rust failure and arithmetic attack classes"), JSON.stringify(rs));
+  const py = chosen([{ path: "jobs/run.py", text: "import subprocess, pickle, tarfile\nsubprocess.run(cmd, shell=True)\npickle.loads(b)\ntarfile.open(p).extractall(d)\nsubprocess.check_output(['git', ref])\nos.system(x)\nos.environ['A']\nyaml.load(s)\n" }]);
+  assert.ok(py[LANG].includes("Python runtime attack classes"), JSON.stringify(py));
+  const js = chosen([{ path: "src/service.test.ts", text: "import { a } from './a';\n".repeat(20) + "test('x', () => { expect(a(`${b}`)).toBe(1); expect(c).toBe(2); });\n".repeat(20) }]);
+  assert.ok(!js[HOST] && !js[LANG], JSON.stringify(js));
+});

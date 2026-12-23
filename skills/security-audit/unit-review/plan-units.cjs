@@ -88,13 +88,13 @@ const LIMITS = Object.freeze({
 const CODE = new RegExp(
   "\\.(c|cc|cpp|cxx|h|hh|hpp|hxx|m|mm|cs|fs|vb|go|rs|java|kt|kts|scala|groovy|clj|cljs|swift|dart|js|jsx|cjs|mjs|ts|tsx|cts|mts" +
   "|vue|svelte|astro|py|pyx|rb|php|phtml|pl|pm|lua|ex|exs|erl|hrl|hs|ml|mli|nim|zig|jl|r|sol|vy|move|cairo|sh|bash|zsh|fish" +
-  "|ps1|psm1|bat|cmd|sql|tf|hcl|rego|cue|nix|bzl|gradle|cmake|s|asm)$", "i");
+  "|ps1|psm1|bat|cmd|sql|tf|tofu|tfvars|nft|hcl|rego|cue|nix|bzl|gradle|cmake|s|asm)$", "i");
 // Templates, interface descriptions, and configuration. Reviewed up to LIMITS.dataFileBytes.
 const CONFIG = new RegExp(
   "\\.(html?|xhtml|erb|ejs|hbs|handlebars|mustache|jinja2?|j2|twig|tpl|tmpl|liquid|pug|jade|haml|slim|jsp|jspx|cshtml|razor|aspx" +
-  "|ya?ml|json5?|jsonc|toml|ini|conf|cfg|cnf|xml|plist|properties|env|proto|thrift|graphqls?|gql|avsc|service|socket|timer" +
+  "|ya?ml|json5?|jsonc|toml|ini|conf|cfg|cnf|xml|plist|properties|env|proto|thrift|graphqls?|gql|avsc|service|socket|timer|path|mount|netdev|network|link|nspawn|tftpl" +
   "|rules|policy|htaccess)$", "i");
-const NAMED = /(^|\/)(Dockerfile|Containerfile|Makefile|GNUmakefile|Jenkinsfile|Vagrantfile|Rakefile|Gemfile|Procfile|Caddyfile|Tiltfile|Justfile|BUILD|WORKSPACE|\.env(\.[\w.-]+)?|\.npmrc|\.pypirc|nginx\.conf|sudoers|_headers|_redirects)(\.[\w.-]+)?$/;
+const NAMED = /(^|\/)(Dockerfile|Containerfile|Makefile|GNUmakefile|Jenkinsfile|Vagrantfile|Rakefile|Gemfile|Procfile|Caddyfile|Tiltfile|Justfile|BUILD|WORKSPACE|\.env(\.[\w.-]+)?|\.npmrc|\.pypirc|nginx\.conf|sudoers|sshd?_config|crontab|cron\.(d|daily|hourly|weekly|monthly)\/[^/]+|rules\.v[46]|_headers|_redirects)(\.[\w.-]+)?$/;
 const WALK_SKIP = new Set([".git", ".hg", ".svn", "node_modules", ".venv", "venv", "__pycache__", ".tox", ".gradle", ".idea"]);
 const gate = require("../diff-review/gate.cjs");
 const FINDING_ID = gate.KNOWN_ID;

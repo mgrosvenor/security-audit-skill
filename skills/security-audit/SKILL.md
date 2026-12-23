@@ -71,6 +71,8 @@ The domain companion files extend [ATTACK-CLASSES.md](ATTACK-CLASSES.md) for a t
 - [RESOURCE-EXHAUSTION-AND-AVAILABILITY.md](RESOURCE-EXHAUSTION-AND-AVAILABILITY.md): Read when untrusted input or work can exhaust shared resources, disrupt a shared service, or consume operator-owned spend.
 - [DATA-ISOLATION-AND-LIFECYCLE.md](DATA-ISOLATION-AND-LIFECYCLE.md): Read when access-controlled data crosses tenant boundaries, derived copies, export, migration, deletion, or restore paths.
 - [DESKTOP-MOBILE-AND-LOCAL-IPC.md](DESKTOP-MOBILE-AND-LOCAL-IPC.md): Read when native apps handle deep links, webview bridges, privileged helpers, or local IPC.
+- [TUNNELS-TLS-AND-LINUX-HOSTS.md](TUNNELS-TLS-AND-LINUX-HOSTS.md): Read when the target runs or configures WireGuard, packet filters, systemd units, TLS endpoints, or public listeners on Linux.
+- [RUST-PYTHON-AND-SHELL.md](RUST-PYTHON-AND-SHELL.md): Read when the target has Rust, Python, or shell code that takes untrusted input or runs with privilege.
 - [FRAMEWORK-DEFAULTS.md](FRAMEWORK-DEFAULTS.md): Read when a file configures a known framework or server; the planner and packet builder add that framework's security defaults to the unit or diff packet.
 
 ## Platform terminology

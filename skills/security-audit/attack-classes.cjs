@@ -37,7 +37,7 @@ const LIFECYCLE = Object.freeze([
 const COMPANION_FILES = Object.freeze([
   "WEB-PROTOCOL-AND-AUTH.md", "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md", "MEMORY-SAFETY-AND-BINARY.md", "PROTOCOLS-RPC-AND-MESSAGING.md",
   "CLOUD-AND-DEPLOYMENT.md", "CLIENT-SIDE.md", "AI-AND-LLM.md", "SUPPLY-CHAIN-AND-RELEASE.md", "DATA-ISOLATION-AND-LIFECYCLE.md",
-  "DESKTOP-MOBILE-AND-LOCAL-IPC.md",
+  "DESKTOP-MOBILE-AND-LOCAL-IPC.md", "TUNNELS-TLS-AND-LINUX-HOSTS.md", "RUST-PYTHON-AND-SHELL.md",
 ]);
 // A unit gets at most `files` companion files, each with a score of at least `threshold`, and from each file at most
 // `sections` attack-class sections. One word counts at most `perWord` times; each path that matches counts `pathWeight`,
