@@ -254,7 +254,7 @@ function goMod(text) {
     if (r) { replaced.set(r[2] ? `${r[1]}@${r[2].replace(/\+incompatible$/, "")}` : r[1], { name: r[3], version: r[4] }); continue; }
     if (block === "replace") continue;
     const m = (block ? /^(\S+)\s+(v\S+)(.*)$/ : /^require\s+(\S+)\s+(v\S+)(.*)$/).exec(line);
-    if (m) out.push({ ecosystem: "go", name: m[1], version: m[2].replace(/\+incompatible$/, ""), direct: !/\/\/\s*indirect/.test(m[3]) });
+    if (m) out.push({ ecosystem: "go", name: m[1], version: m[2], direct: !/\/\/\s*indirect/.test(m[3]) });
   }
   for (const [i, p] of out.entries()) {
     const r = replaced.get(`${p.name}@${p.version}`) || replaced.get(p.name);
