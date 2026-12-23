@@ -5,7 +5,9 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
-const { AGENT, HARNESSES, agentConfig, agyEffortArgs, agySettings, forbidden, invalidReply, killTree, opencodeArgs, parseArgs, promptFor } = require("./run-agents.cjs");
+const { AGENT, HARNESSES, agentConfig, agentEnv, agyEffortArgs, agySettings, forbidden, invalidReply, killTree, opencodeArgs, parseArgs, promptFor } = require("./run-agents.cjs");
+// The variables that steer the stand-in agents of these tests: an agent gets no other variable of the caller.
+const FAKE_ENV = ["FAKE_MODE", "FAKE_RECORD", "FAKE_TOOL", "FAKE_PID", "HUNTER_COUNT", "HUNTER_FIXTURE", "HUNTER_TOOL", "HUNTER_REASON"].flatMap((name) => ["--env", name]);
 const replyOf = (f, run) => HARNESSES.opencode.reply(f, undefined, run);
 const gate = require("../diff-review/gate.cjs");
 
@@ -486,7 +488,7 @@ const events = [
 for (const event of events) console.log(JSON.stringify(event));
 `, { mode: 0o755 });
   const run = (name, extra = {}) => spawnSync(process.execPath, [
-    RUN_AGENTS, "--harness", "opencode", "--model", "m/x", "--hunter",
+    RUN_AGENTS, "--harness", "opencode", "--model", "m/x", "--hunter", ...FAKE_ENV,
     "--packets", packets, "--replies", path.join(dir, name), "--repo", dir,
     "--marker", "=== AUDIT DATA ===", "--yes",
   ], { encoding: "utf8", timeout: 15000, env: {
@@ -843,7 +845,7 @@ function probeSelfTest(t) {
     const how = harness === "codex" ? ["--harness", "codex", "--launcher", `${process.execPath} ${agent}`, "--model", "m/x"]
       : harness === "copilot" ? ["--harness", "copilot", "--launcher", `node ${path.relative(path.join(replies, ".work"), agent)}`, "--model", "m/x"]
       : ["--harness", "command", "--command", `${process.execPath} ${agent} {prompt_file}`];
-    const r = spawnSync(process.execPath, [path.join(__dirname, "run-agents.cjs"), ...how, "--self-test", "--yes", "--replies", replies, "--repo", dir],
+    const r = spawnSync(process.execPath, [path.join(__dirname, "run-agents.cjs"), ...how, ...FAKE_ENV, "--self-test", "--yes", "--replies", replies, "--repo", dir],
       { encoding: "utf8", env: { ...process.env, COPILOT_HOME: dir, FAKE_MODE: mode, ...env } });
     return { ...r, replies };
   };
@@ -1000,7 +1002,7 @@ test("--self-test probes, opencode and Claude Code: the canary token in a tool r
   const run = (harness, mode) => {
     n += 1;
     const how = harness === "claude" ? ["--harness", "claude", "--launcher", `${process.execPath} ${agent}`] : ["--harness", "opencode"];
-    return spawnSync(process.execPath, [path.join(__dirname, "run-agents.cjs"), ...how, "--model", "m/x", "--self-test", "--yes", "--replies", path.join(dir, `r${n}`), "--repo", dir],
+    return spawnSync(process.execPath, [path.join(__dirname, "run-agents.cjs"), ...how, ...FAKE_ENV, "--model", "m/x", "--self-test", "--yes", "--replies", path.join(dir, `r${n}`), "--repo", dir],
       { cwd: dir, encoding: "utf8", env: { ...process.env, FAKE_MODE: mode, PATH: `${dir}${path.delimiter}${process.env.PATH}` } });
   };
   for (const harness of ["opencode", "claude"]) {
@@ -1165,7 +1167,7 @@ function agySelfTest(t) {
   return (mode) => {
     n += 1;
     return spawnSync(process.execPath, [path.join(__dirname, "run-agents.cjs"), "--harness", "agy", "--launcher", `${process.execPath} ${agent}`,
-      "--self-test", "--yes", "--replies", path.join(dir, `r${n}`), "--repo", dir, "--model", "gemini-4-hydrogen-low"], { encoding: "utf8", env: { ...process.env, FAKE_MODE: mode } });
+      ...FAKE_ENV, "--self-test", "--yes", "--replies", path.join(dir, `r${n}`), "--repo", dir, "--model", "gemini-4-hydrogen-low"], { encoding: "utf8", env: { ...process.env, FAKE_MODE: mode } });
   };
 }
 
@@ -1216,9 +1218,29 @@ test("agy: a process that the agent leaves with the standard output open does no
   fs.writeFileSync(path.join(packets, "u001.md"), "instructions\n=== REVIEW DATA ===\ndata\n");
   const started = Date.now();
   const r = spawnSync(process.execPath, [path.join(__dirname, "run-agents.cjs"), "--harness", "agy", "--launcher", `${process.execPath} ${agent}`,
-    "--packets", packets, "--replies", path.join(dir, "r"), "--repo", dir, "--marker", "=== REVIEW DATA ===", "--model", "gemini-4-hydrogen-low", "--yes"],
+    ...FAKE_ENV, "--packets", packets, "--replies", path.join(dir, "r"), "--repo", dir, "--marker", "=== REVIEW DATA ===", "--model", "gemini-4-hydrogen-low", "--yes"],
   { encoding: "utf8", env: { ...process.env, FAKE_MODE: "linger", FAKE_PID: pidFile }, timeout: 25000 });
   assert.equal(r.status, 0, r.stderr);
   assert.ok(Date.now() - started < 15000, `the run waited ${Date.now() - started} ms for the open standard output`);
   assert.equal(fs.readFileSync(path.join(dir, "r", "u001.txt"), "utf8"), '{"findings": []}');
+});
+
+test("agentEnv: an agent gets the basics and the provider settings, not the other credentials of the user", () => {
+  const source = {
+    PATH: [".", "", "node_modules/.bin", "/usr/bin", "/bin"].join(path.delimiter), HOME: "/home/u", https_proxy: "http://p", LC_ALL: "C",
+    ANTHROPIC_API_KEY: "a", CLAUDE_CODE_OAUTH_TOKEN: "b", OPENAI_BASE_URL: "c",
+    AWS_SECRET_ACCESS_KEY: "s", GOOGLE_APPLICATION_CREDENTIALS: "s", GH_TOKEN: "s", SSH_AUTH_SOCK: "s", TF_VAR_db_password: "s",
+    CLOUDFLARE_API_TOKEN: "s", STRIPE_API_KEY: "s", KUBECONFIG: "s", VAULT_TOKEN: "s", NODE_OPTIONS: "--require ./x.js", LD_PRELOAD: "s",
+  };
+  assert.deepEqual(agentEnv({}, { OPENCODE_CONFIG_CONTENT: "{}" }, source), {
+    PATH: ["/usr/bin", "/bin"].join(path.delimiter), HOME: "/home/u", https_proxy: "http://p", LC_ALL: "C",
+    ANTHROPIC_API_KEY: "a", CLAUDE_CODE_OAUTH_TOKEN: "b", OPENAI_BASE_URL: "c", OPENCODE_CONFIG_CONTENT: "{}",
+  });
+  assert.equal(agentEnv({ env: ["GH_TOKEN"] }, {}, source).GH_TOKEN, "s");
+});
+
+test("--env takes names only", () => {
+  const args = ["--harness", "claude", "--model", "m", "--packets", "p", "--replies", "r", "--repo", ".", "--marker", "x"];
+  assert.deepEqual(parseArgs([...args, "--env", "AWS_PROFILE", "--env", "AWS_REGION"]).env, ["AWS_PROFILE", "AWS_REGION"]);
+  assert.throws(() => parseArgs([...args, "--env", "GH_TOKEN=abc"]), /name of a variable/);
 });

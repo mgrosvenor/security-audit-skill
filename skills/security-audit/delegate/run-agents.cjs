@@ -32,6 +32,10 @@
  *   --deny <dir>      a directory inside a --read directory that the agents may not read, for example vendor/
  *                     (more than one time). Search results can still name its files.
  *   --write <dir>     a directory that the agents may write (six-phase scratch only; more than one time). Default: none.
+ *   --env <NAME>      pass this environment variable to the agents too (more than one time). The agents get the system
+ *                     basics, the proxy and CA settings, and the settings and keys of the model providers. No other
+ *                     variable passes: not AWS_*, GH_TOKEN, SSH_AUTH_SOCK, or a key of another service. A provider
+ *                     that needs one of those (for example Bedrock or Vertex) needs --env for each name.
  *   --only <name>     run only this prompt (more than one time)
  *   --parallel <n>    agent processes at the same time (default 4)
  *   --timeout <s>     time limit of one process in seconds (default 1200). The process is killed at the limit.
@@ -64,6 +68,36 @@ const os = require("os");
 const path = require("path");
 const gate = require("../diff-review/gate.cjs");
 
+/**
+ * The variables that an agent process gets. An agent reads text that the audited repository controls, so it does not
+ * get the credentials of the user's shell: an allowlist, because a list of secret names is never complete.
+ */
+const AGENT_ENV = new Set(["PATH", "HOME", "USER", "LOGNAME", "SHELL", "TERM", "COLORTERM", "NO_COLOR", "FORCE_COLOR",
+  "LANG", "LANGUAGE", "TZ", "TMPDIR", "TEMP", "TMP", "CI",
+  "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
+  "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
+  "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "NODE_USE_ENV_PROXY", "NIX_SSL_CERT_FILE",
+  "NVM_DIR", "NVM_BIN", "VOLTA_HOME", "PNPM_HOME", "BUN_INSTALL", "ASDF_DIR", "ASDF_DATA_DIR", "MISE_DATA_DIR",
+  "PATHEXT", "COMSPEC", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "USERPROFILE", "USERNAME", "HOMEDRIVE", "HOMEPATH",
+  "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "COMMONPROGRAMFILES", "OS",
+  "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE"]);
+const AGENT_ENV_PROVIDERS = /^(?:LC_|ANTHROPIC_|CLAUDE_|OPENAI_|OPENCODE_|CODEX_|COPILOT_|GEMINI_|ANTIGRAVITY_|OPENROUTER_|MISTRAL_|GROQ_|XAI_|DEEPSEEK_|OLLAMA_)|^GOOGLE_GENERATIVE_AI_API_KEY$/;
+
+/**
+ * The environment of an agent process: the allowed variables of `source`, the names of --env, then `extra`.
+ * A relative PATH entry is left out, so a program in the audited checkout never runs in the place of the harness.
+ */
+function agentEnv(opts = {}, extra = {}, source = process.env) {
+  const named = new Set(opts.env || []);
+  const env = {};
+  for (const [name, value] of Object.entries(source)) {
+    const upper = name.toUpperCase();
+    if (named.has(name) || AGENT_ENV.has(upper) || AGENT_ENV_PROVIDERS.test(upper)) env[name] = value;
+    if (upper === "PATH") env[name] = value.split(path.delimiter).filter((dir) => path.isAbsolute(dir)).join(path.delimiter);
+  }
+  return { ...env, ...extra };
+}
+
 const AGENT = "auditreader";
 const READ_TOOLS = ["read", "glob", "grep", "list"];
 const EXIT = Object.freeze({ missing: 3, notApproved: 4, selfTest: 5 });
@@ -72,7 +106,7 @@ let opencodeMajorCache;
 /** The major version of the `opencode` on PATH, or null when it cannot be read. */
 function opencodeMajor() {
   if (opencodeMajorCache === undefined) {
-    const r = childProcess.spawnSync("opencode", ["--version"], { encoding: "utf8", timeout: 30000 });
+    const r = childProcess.spawnSync("opencode", ["--version"], { cwd: os.homedir(), env: agentEnv(), encoding: "utf8", timeout: 30000 });
     const m = /(\d+)\.\d+\.\d+/.exec(`${r.stdout || ""} ${r.stderr || ""}`);
     opencodeMajorCache = r.status === 0 && m ? Number(m[1]) : null;
   }
@@ -91,9 +125,9 @@ function opencodeArgs(opts, prompt, work, major) {
 }
 
 function parseArgs(argv) {
-  const opts = { harness: null, command: null, launcher: null, effort: null, packets: null, replies: null, repo: null, marker: null, model: null, read: [], deny: [], write: [], only: [], parallel: 4, timeout: 1200, retries: 1, hunter: false, selfTest: false, yes: false, help: false };
+  const opts = { harness: null, command: null, launcher: null, effort: null, packets: null, replies: null, repo: null, marker: null, model: null, read: [], deny: [], write: [], env: [], only: [], parallel: 4, timeout: 1200, retries: 1, hunter: false, selfTest: false, yes: false, help: false };
   const single = { "--packets": "packets", "--replies": "replies", "--repo": "repo", "--marker": "marker", "--model": "model", "--harness": "harness", "--command": "command", "--launcher": "launcher", "--effort": "effort" };
-  const multi = { "--read": "read", "--deny": "deny", "--write": "write", "--only": "only" };
+  const multi = { "--read": "read", "--deny": "deny", "--write": "write", "--env": "env", "--only": "only" };
   const numbers = { "--parallel": "parallel", "--timeout": "timeout", "--retries": "retries" };
   let retriesPositive = false;
   for (let i = 0; i < argv.length; i += 1) {
@@ -121,6 +155,7 @@ function parseArgs(argv) {
   if (!opts.harness) throw new Error("--harness is required: name the harness of your session (opencode, claude, codex, agy, copilot, or command). On Oh My Pi (OMP), do not use this script: use the native OMP reviewers of DELEGATION.md");
   if (!HARNESSES[opts.harness]) throw new Error(`--harness: ${Object.keys(HARNESSES).join(", ")}`);
   if ((opts.harness === "command") !== Boolean(opts.command)) throw new Error("--command goes with --harness command, and it needs one");
+  for (const name of opts.env) if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error("--env takes the name of a variable, not a value");
   if (opts.launcher && !["agy", "claude", "codex", "copilot"].includes(opts.harness)) throw new Error("--launcher goes with --harness agy, claude, codex, or copilot");
   const need = opts.selfTest ? ["replies", "repo"] : ["packets", "replies", "repo", "marker"];
   if (opts.harness !== "command") need.push("model");
@@ -187,7 +222,7 @@ function checkOpenCodeModel(opts) {
   const model = opts.model;
   const provider = model.split("/", 1)[0];
   const catalog = childProcess.spawnSync("opencode", ["models", provider], {
-    cwd, env: { ...process.env, ...opencodeEnv(opts) }, encoding: "utf8", timeout: 30000,
+    cwd, env: agentEnv(opts, opencodeEnv(opts)), encoding: "utf8", timeout: 30000,
   });
   if (catalog.status === 0 && catalog.stdout.split(/\r?\n/).some((line) => line.trim() === model)) return true;
   const reason = catalog.error ? catalog.error.message : catalog.status === 0 ? "model not listed" : `could not list models for provider ${provider} (exit ${catalog.status})`;
@@ -544,7 +579,7 @@ async function runAgent(opts, prompt, rawFile) {
     };
     if (!gateOpen) gateTimer = setTimeout(openGate, 5000);
     const stdio = [spec.stdin === undefined ? "ignore" : "pipe", opts.harness === "agy" ? "pipe" : out, err];
-    const child = childProcess.spawn(cmd, args, { cwd: work, env: { ...process.env, ...(env || {}) }, stdio, detached: true });
+    const child = childProcess.spawn(cmd, args, { cwd: work, env: agentEnv(opts, env), stdio, detached: true });
     let stdinError;
     if (child.stdin) {
       child.stdin.on("error", (error) => { stdinError = error.message; });
@@ -881,4 +916,4 @@ async function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2)).then((code) => { process.exitCode = code; });
 
-module.exports = { AGENT, EXIT, HARNESSES, READ_TOOLS, agentConfig, agyEffortArgs, agySettings, copilotMcpServers, firstErrorLine, forbidden, invalidReply, killTree, opencodeArgs, parseArgs, probeFindings, promptFor, runAgent, stepLine };
+module.exports = { AGENT, EXIT, HARNESSES, READ_TOOLS, agentConfig, agentEnv, agyEffortArgs, agySettings, copilotMcpServers, firstErrorLine, forbidden, invalidReply, killTree, opencodeArgs, parseArgs, probeFindings, promptFor, runAgent, stepLine };
